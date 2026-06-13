@@ -215,4 +215,136 @@ class Framework_Bootstrap extends PHPUnit_Framework_TestCase
         $this->assertEquals('0.9.0', version_parse('0.9-stable'));
         $this->assertEquals('0.9.99', version_parse('0.9-git'));
     }
+
+    /**
+     * bootstrap.php: abbreviate_string()
+     */
+    function test_abbreviate_string_no_truncation()
+    {
+        $this->assertSame('short', abbreviate_string('short', 10));
+    }
+
+    function test_abbreviate_string_exact_length()
+    {
+        $this->assertSame('12345', abbreviate_string('12345', 5));
+    }
+
+    function test_abbreviate_string_middle_truncation()
+    {
+        $result = abbreviate_string('Hello World Test', 10);
+
+        $this->assertStringContainsString('...', $result);
+        $this->assertLessThanOrEqual(13, mb_strlen($result));
+    }
+
+    function test_abbreviate_string_ending_truncation()
+    {
+        $result = abbreviate_string('Hello World Test', 5, '...', true);
+
+        $this->assertSame('Hello...', $result);
+    }
+
+    function test_abbreviate_string_custom_placeholder()
+    {
+        $result = abbreviate_string('abcdefghij', 5, '~', true);
+
+        $this->assertSame('abcde~', $result);
+    }
+
+    /**
+     * bootstrap.php: asciiwords()
+     */
+    function test_asciiwords()
+    {
+        $this->assertSame('hello_world', asciiwords('hello_world'));
+        $this->assertSame('test.class', asciiwords('test.class'));
+        $this->assertSame('my-item', asciiwords('my-item'));
+        $this->assertSame('abc123', asciiwords('abc123'));
+    }
+
+    function test_asciiwords_removes_special_chars()
+    {
+        $this->assertSame('helloworld', asciiwords('hello world'));
+        $this->assertSame('test', asciiwords('test!@#'));
+    }
+
+    function test_asciiwords_css_id_mode()
+    {
+        $result = asciiwords('my.class-name', true);
+        $this->assertSame('myclass-name', $result);
+    }
+
+    function test_asciiwords_with_replacement()
+    {
+        $result = asciiwords('hello world', false, '_');
+        $this->assertSame('hello_world', $result);
+    }
+
+    /**
+     * bootstrap.php: get_offset_time()
+     */
+    function test_get_offset_time()
+    {
+        $before = time();
+        $result = get_offset_time('1h');
+        $after = time();
+
+        $this->assertGreaterThanOrEqual($before + 3600, $result);
+        $this->assertLessThanOrEqual($after + 3600, $result);
+    }
+
+    function test_get_offset_time_negative_factor()
+    {
+        $before = time();
+        $result = get_offset_time('1h', -1);
+        $after = time();
+
+        $this->assertGreaterThanOrEqual($before - 3600, $result);
+        $this->assertLessThanOrEqual($after - 3600, $result);
+    }
+
+    /**
+     * bootstrap.php: in_array_nocase() additional tests
+     */
+    function test_in_array_nocase_not_found()
+    {
+        $this->assertFalse(in_array_nocase('missing', array('one', 'two')));
+    }
+
+    function test_in_array_nocase_mixed_case()
+    {
+        $this->assertTrue(in_array_nocase('ABC', array('def', 'abc', 'ghi')));
+    }
+
+    function test_in_array_nocase_empty_haystack()
+    {
+        $this->assertFalse(in_array_nocase('test', array()));
+    }
+
+    /**
+     * bootstrap.php: array_keys_recursive() edge cases
+     */
+    function test_array_keys_recursive_empty()
+    {
+        $this->assertSame(array(), array_keys_recursive(array()));
+    }
+
+    function test_array_keys_recursive_flat()
+    {
+        $result = array_keys_recursive(array('a' => 1, 'b' => 2));
+        $this->assertSame(array('a', 'b'), $result);
+    }
+
+    /**
+     * bootstrap.php: parse_bytes() edge cases
+     */
+    function test_parse_bytes_zero()
+    {
+        $this->assertEquals(0.0, parse_bytes('0'));
+    }
+
+    function test_parse_bytes_decimal()
+    {
+        $this->assertEquals(1.5 * 1048576, parse_bytes('1.5m'));
+    }
 }

@@ -69,8 +69,13 @@ class rcmail extends rcube
      *
      * @return rcmail The one and only instance
      */
-    static function get_instance($env = '')
+    static function get_instance($mode = 0, $env = '')
     {
+        if (is_string($mode) && $env === '') {
+            $env  = $mode;
+            $mode = 0;
+        }
+
         if (!self::$instance || !is_a(self::$instance, 'rcmail')) {
             self::$instance = new rcmail($env);
             // init AFTER object was linked with self::$instance
