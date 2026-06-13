@@ -83,15 +83,6 @@ class redundant_attachments extends filesystem_attachments
     }
 
     /**
-     * Helper method to generate a unique key for the given attachment file
-     */
-    private function _key($args)
-    {
-        $uname = $args['path'] ? $args['path'] : $args['name'];
-        return $args['group'] . md5(mktime() . $uname . $_SESSION['user_id']);
-    }
-
-    /**
      * Save a newly uploaded attachment
      */
     function upload($args)

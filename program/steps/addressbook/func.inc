@@ -920,3 +920,151 @@ function rcmail_get_cids($filter = null)
 
     return $filter !== null ? $result[$filter] : $result;
 }
+
+/**
+ * Transfer contacts from one address book to another (used by copy and move).
+ *
+ * Searches the target for duplicates by email or name, inserts new contacts
+ * via the 'contact_create' hook, and optionally assigns them to a group.
+ *
+ * @param object $CONTACTS  Source address book instance
+ * @param object $TARGET    Target address book instance
+ * @param array  $cid       Array of contact IDs to transfer
+ * @param string $target    Target source identifier
+ * @param string $target_group Target group ID (optional)
+ * @param int    $maxnum    Maximum group members (0 = unlimited)
+ * @param int    &$success  Counter incremented for each successful insert
+ * @param string &$errormsg Updated with error key if a duplicate is found
+ *
+ * @return array List of inserted/existing contact IDs in the target
+ */
+function rcmail_transfer_contacts($CONTACTS, $TARGET, $cid, $target, $target_group, $maxnum, &$success, &$errormsg)
+{
+    global $RCMAIL, $OUTPUT;
+
+    $ids = array();
+
+    foreach ($cid as $contact_id) {
+        $a_record = $CONTACTS->get_record($contact_id, true);
+
+        // skip groups
+        if ($a_record['_type'] == 'group') {
+            continue;
+        }
+
+        // Check if contact exists in target
+        $email = $CONTACTS->get_col_values('email', $a_record, true);
+        if (!empty($email)) {
+            $result = $TARGET->search('email', $email[0], 1, true, true);
+        }
+        else if (!empty($a_record['name'])) {
+            $result = $TARGET->search('name', $a_record['name'], 1, true, true);
+        }
+        else {
+            $result = new rcube_result_set();
+        }
+
+        if (!$result->count) {
+            $plugin = $RCMAIL->plugins->exec_hook('contact_create', array(
+                'record' => $a_record, 'source' => $target, 'group' => $target_group));
+
+            if (!$plugin['abort']) {
+                if ($insert_id = $TARGET->insert($plugin['record'], false)) {
+                    $ids[] = $insert_id;
+                    $success++;
+                }
+            }
+            else if ($plugin['result']) {
+                $ids = array_merge($ids, $plugin['result']);
+                $success++;
+            }
+        }
+        else {
+            $record = $result->first();
+            $ids[] = $record['ID'];
+            $errormsg = empty($a_record['email']) ? 'contactnameexists' : 'contactexists';
+        }
+    }
+
+    // assign to group
+    if ($target_group && $TARGET->groups && !empty($ids)) {
+        $plugin = $RCMAIL->plugins->exec_hook('group_addmembers', array(
+            'group_id' => $target_group, 'ids' => $ids, 'source' => $target));
+
+        if (!$plugin['abort']) {
+            $TARGET->reset();
+            $TARGET->set_group($target_group);
+
+            if ($maxnum && ($TARGET->count()->count + count($plugin['ids']) > $maxnum)) {
+                $OUTPUT->show_message('maxgroupmembersreached', 'warning', array('max' => $maxnum));
+                $OUTPUT->send();
+            }
+
+            if (($cnt = $TARGET->add_to_group($target_group, $plugin['ids'])) && $cnt > $success) {
+                $success = $cnt;
+            }
+        }
+        else if ($plugin['result']) {
+            $success = $plugin['result'];
+        }
+
+        $errormsg = $plugin['message'] ? $plugin['message'] : $errormsg;
+    }
+
+    return $ids;
+}
+
+/**
+ * Update the contact list display after records have been removed.
+ *
+ * Recalculates pagination, fetches replacement rows from the next page,
+ * and sends updated rowcount/pagecount to the client.
+ *
+ * @param object $CONTACTS  Address book instance used for counting/listing
+ * @param int    $removed   Number of contacts that were removed
+ * @param int    $page      Current page number
+ */
+function rcmail_contact_list_update($CONTACTS, $removed, $page)
+{
+    global $OUTPUT, $PAGE_SIZE;
+
+    if (($records = rcmail_search_update(true)) !== false) {
+        $count  = count($records);
+        $first  = ($page - 1) * $PAGE_SIZE;
+        $result = new rcube_result_set($count, $first);
+        $pages  = ceil(($count + $removed) / $PAGE_SIZE);
+
+        if ($_GET['_from'] != 'show' && $pages > 1 && $page < $pages) {
+            ksort($records, SORT_LOCALE_STRING);
+
+            $first += $PAGE_SIZE;
+            $res = new rcube_result_set($count, $first - $removed);
+
+            if ($PAGE_SIZE < $count) {
+                $records = array_slice($records, $first - $removed, $removed);
+            }
+
+            $res->records = array_values($records);
+            $records = $res;
+        }
+        else {
+            unset($records);
+        }
+    }
+    else {
+        $result = $CONTACTS->count();
+        $pages  = ceil(($result->count + $removed) / $PAGE_SIZE);
+
+        if ($_GET['_from'] != 'show' && $pages > 1 && $page < $pages) {
+            $CONTACTS->set_page($page);
+            $records = $CONTACTS->list_records(null, -$removed);
+        }
+    }
+
+    $OUTPUT->set_env('pagecount', ceil($result->count / $PAGE_SIZE));
+    $OUTPUT->command('set_rowcount', rcmail_get_rowcount_text($result));
+
+    if (!empty($records)) {
+        rcmail_js_contacts_list($records);
+    }
+}
