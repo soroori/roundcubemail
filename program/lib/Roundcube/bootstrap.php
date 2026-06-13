@@ -422,6 +422,7 @@ if (!function_exists('idn_to_utf8'))
                 $domain = $idn->decode($domain);
             }
             catch (Exception $e) {
+                trigger_error("IDN decode failed for '$domain': " . $e->getMessage(), E_USER_WARNING);
             }
         }
         return $domain;
@@ -444,6 +445,7 @@ if (!function_exists('idn_to_ascii'))
                 $domain = $idn->encode($domain);
             }
             catch (Exception $e) {
+                trigger_error("IDN encode failed for '$domain': " . $e->getMessage(), E_USER_WARNING);
             }
         }
         return $domain;

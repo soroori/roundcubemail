@@ -191,6 +191,8 @@ class rcube_smtp
     public function send_mail($from, $recipients, &$headers, &$body, $opts=null)
     {
         if (!is_object($this->conn)) {
+            $this->error = array('label' => 'smtpconnerror', 'vars' => array());
+            $this->response[] = "SMTP connection not established before send_mail";
             return false;
         }
 

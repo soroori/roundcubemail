@@ -1137,9 +1137,15 @@ class rcube
         $logfile = $log_dir.'/'.$name;
 
         if ($fp = @fopen($logfile, 'a')) {
-            fwrite($fp, $line);
+            $written = fwrite($fp, $line);
             fflush($fp);
             fclose($fp);
+
+            if ($written === false) {
+                trigger_error("Error writing to log file $logfile; fwrite failed", E_USER_WARNING);
+                return false;
+            }
+
             return true;
         }
 

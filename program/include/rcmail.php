@@ -1156,6 +1156,11 @@ class rcmail extends rcube
                 $timestamp = $date->format('U');
             }
             catch (Exception $e) {
+                rcube::raise_error(array(
+                    'code' => 500, 'type' => 'php',
+                    'file' => __FILE__, 'line' => __LINE__,
+                    'message' => "Timezone conversion failed: " . $e->getMessage()
+                ), true, false);
             }
         }
 

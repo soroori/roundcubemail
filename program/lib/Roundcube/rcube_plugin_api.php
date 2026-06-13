@@ -292,8 +292,22 @@ class rcube_plugin_api
 
         // read local composer.lock file (once)
         if (!isset($composer_lock)) {
-          $composer_lock = @json_decode(@file_get_contents(INSTALL_PATH . "/composer.lock"), true);
-          if ($composer_lock['packages']) {
+          $lock_file = INSTALL_PATH . "/composer.lock";
+          $lock_content = is_readable($lock_file) ? file_get_contents($lock_file) : false;
+          if ($lock_content !== false) {
+            $composer_lock = json_decode($lock_content, true);
+            if ($composer_lock === null && json_last_error() !== JSON_ERROR_NONE) {
+              rcube::raise_error(array('code' => 500, 'type' => 'php',
+                'file' => __FILE__, 'line' => __LINE__,
+                'message' => "Failed to parse composer.lock: " . json_last_error_msg()
+              ), true, false);
+              $composer_lock = false;
+            }
+          }
+          else {
+            $composer_lock = false;
+          }
+          if ($composer_lock && $composer_lock['packages']) {
             foreach ($composer_lock['packages'] as $i => $package) {
               $composer_lock['installed'][$package['name']] = $package;
             }
