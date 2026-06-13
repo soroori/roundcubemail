@@ -29,9 +29,6 @@ class rcube_spellcheck_googie extends rcube_spellcheck_engine
     const GOOGIE_HOST = 'ssl://spell.roundcube.net';
     const GOOGIE_PORT = 443;
 
-    private $matches = array();
-    private $content;
-
     /**
      * Return a list of languages supported by this backend
      *
@@ -56,58 +53,24 @@ class rcube_spellcheck_googie extends rcube_spellcheck_engine
     {
         $this->content = $text;
 
-        // spell check uri is configured
-        $url = rcube::get_instance()->config->get('spellcheck_uri');
+        $service = $this->resolve_service_url(
+            self::GOOGIE_HOST, self::GOOGIE_PORT,
+            '/tbproxy/spell?lang=' . $this->lang
+        );
 
-        if ($url) {
-            $a_uri = parse_url($url);
-            $ssl   = ($a_uri['scheme'] == 'https' || $a_uri['scheme'] == 'ssl');
-            $port  = $a_uri['port'] ? $a_uri['port'] : ($ssl ? 443 : 80);
-            $host  = ($ssl ? 'ssl://' : '') . $a_uri['host'];
-            $path  = $a_uri['path'] . ($a_uri['query'] ? '?'.$a_uri['query'] : '') . $this->lang;
-        }
-        else {
-            $host = self::GOOGIE_HOST;
-            $port = self::GOOGIE_PORT;
-            $path = '/tbproxy/spell?lang=' . $this->lang;
-        }
-
-        $path .= sprintf('&key=%06d', $_SESSION['user_id']);
+        $service['path'] .= sprintf('&key=%06d', $_SESSION['user_id']);
 
         $gtext = '<?xml version="1.0" encoding="utf-8" ?>'
             .'<spellrequest textalreadyclipped="0" ignoredups="0" ignoredigits="1" ignoreallcaps="1">'
             .'<text>' . htmlspecialchars($text, ENT_QUOTES, RCUBE_CHARSET) . '</text>'
             .'</spellrequest>';
 
-        $store = '';
-        if ($fp = fsockopen($host, $port, $errno, $errstr, 30)) {
-            $out = "POST $path HTTP/1.0\r\n";
-            $out .= "Host: " . str_replace('ssl://', '', $host) . "\r\n";
-            $out .= "User-Agent: Roundcube Webmail/" . RCMAIL_VERSION . " (Googiespell Wrapper)\r\n";
-            $out .= "Content-Length: " . strlen($gtext) . "\r\n";
-            $out .= "Content-Type: text/xml\r\n";
-            $out .= "Connection: Close\r\n\r\n";
-            $out .= $gtext;
-            fwrite($fp, $out);
+        $store = $this->http_post($service['host'], $service['port'], $service['path'], $gtext, array(
+            'User-Agent'   => 'Roundcube Webmail/' . RCMAIL_VERSION . ' (Googiespell Wrapper)',
+            'Content-Type' => 'text/xml',
+        ));
 
-            while (!feof($fp))
-                $store .= fgets($fp, 128);
-            fclose($fp);
-        }
-
-        // parse HTTP response
-        if (preg_match('!^HTTP/1.\d (\d+)(.+)!', $store, $m)) {
-            $http_status = $m[1];
-            if ($http_status != '200') {
-                $this->error = 'HTTP ' . $m[1] . $m[2];
-                $this->error .= "\n" . $store;
-            }
-        }
-
-        if (!$store) {
-            $this->error = "Empty result from spelling engine";
-        }
-        else if (preg_match('/<spellresult error="([^"]+)"/', $store, $m) && $m[1]) {
+        if ($store && preg_match('/<spellresult error="([^"]+)"/', $store, $m) && $m[1]) {
             $this->error = "Error code $m[1] returned";
             $this->error .= preg_match('/<errortext>([^<]+)/', $store, $m) ? ": " . html_entity_decode($m[1]) : '';
         }
@@ -148,29 +111,6 @@ class rcube_spellcheck_googie extends rcube_spellcheck_engine
         return array();
     }
 
-    /**
-     * Returns misspelled words
-     *
-     * @see rcube_spellcheck_engine::get_suggestions()
-     */
-    function get_words($text = null)
-    {
-        if ($text) {
-            $matches = $this->check($text);
-        }
-        else {
-            $matches = $this->matches;
-            $text    = $this->content;
-        }
-
-        $result = array();
-
-        foreach ($matches as $m) {
-            $result[] = mb_substr($text, $m[1], $m[2], RCUBE_CHARSET);
-        }
-
-        return $result;
-    }
 
 }
 

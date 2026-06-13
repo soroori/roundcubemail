@@ -131,15 +131,6 @@ class database_attachments extends filesystem_attachments
     }
 
     /**
-     * Helper method to generate a unique key for the given attachment file
-     */
-    protected function _key($args)
-    {
-        $uname = $args['path'] ? $args['path'] : $args['name'];
-        return $args['group'] . md5(mktime() . $uname . $_SESSION['user_id']);
-    }
-
-    /**
      * Initialize and return cache object
      */
     protected function get_cache()

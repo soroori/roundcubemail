@@ -28,7 +28,6 @@ class rcube_spellcheck_enchant extends rcube_spellcheck_engine
 {
     private $enchant_broker;
     private $enchant_dictionary;
-    private $matches = array();
 
     /**
      * Return a list of languages supported by this backend

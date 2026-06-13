@@ -79,49 +79,7 @@ foreach ($cids as $source => $cid) {
 
 $page = isset($_SESSION['page']) ? $_SESSION['page'] : 1;
 
-// update saved search after data changed
-if (($records = rcmail_search_update(true)) !== false) {
-    // create resultset object
-    $count  = count($records);
-    $first  = ($page-1) * $PAGE_SIZE;
-    $result = new rcube_result_set($count, $first);
-    $pages  = ceil((count($records) + $delcnt) / $PAGE_SIZE);
-
-    // get records from the next page to add to the list
-    if ($_GET['_from'] != 'show' && $pages > 1 && $page < $pages) {
-        // sort the records
-        ksort($records, SORT_LOCALE_STRING);
-
-        $first += $PAGE_SIZE;
-        // create resultset object
-        $res = new rcube_result_set($count, $first - $delcnt);
-
-        if ($PAGE_SIZE < $count) {
-            $records = array_slice($records, $first - $delcnt, $delcnt);
-        }
-
-        $res->records = array_values($records);
-        $records = $res;
-    }
-    else {
-        unset($records);
-    }
-}
-else {
-    // count contacts for this user
-    $result = $CONTACTS->count();
-
-    // get records from the next page to add to the list
-    $pages = ceil(($result->count + $delcnt) / $PAGE_SIZE);
-    if ($_GET['_from'] != 'show' && $pages > 1 && $page < $pages) {
-        $CONTACTS->set_page($page);
-        $records = $CONTACTS->list_records(null, -$delcnt);
-    }
-}
-
-// update message count display
-$OUTPUT->set_env('pagecount', ceil($result->count / $PAGE_SIZE));
-$OUTPUT->command('set_rowcount', rcmail_get_rowcount_text($result));
+rcmail_contact_list_update($CONTACTS, $delcnt, $page);
 
 if (!empty($_SESSION['contact_undo'])) {
     $_SESSION['contact_undo']['ts'] = time();
@@ -132,11 +90,6 @@ if (!empty($_SESSION['contact_undo'])) {
 }
 else {
     $OUTPUT->show_message('contactdeleted', 'confirmation');
-}
-
-// add new rows from next page (if any)
-if (!empty($records)) {
-    rcmail_js_contacts_list($records);
 }
 
 // send response

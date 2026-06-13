@@ -27,7 +27,6 @@
 class rcube_spellcheck_pspell extends rcube_spellcheck_engine
 {
     private $plink;
-    private $matches = array();
 
     /**
      * Return a list of languages supported by this backend

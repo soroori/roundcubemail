@@ -29,8 +29,6 @@ class rcube_spellcheck_atd extends rcube_spellcheck_engine
     const SERVICE_HOST = 'service.afterthedeadline.com';
     const SERVICE_PORT = 80;
 
-    private $matches = array();
-    private $content;
     private $langhosts = array(
         'fr' => 'fr.',
         'de' => 'de.',
@@ -59,69 +57,26 @@ class rcube_spellcheck_atd extends rcube_spellcheck_engine
     {
         $this->content = $text;
 
-        // spell check uri is configured
         $rcube = rcube::get_instance();
-        $url = $rcube->config->get('spellcheck_uri');
-        $key = $rcube->config->get('spellcheck_atd_key');
+        $key   = $rcube->config->get('spellcheck_atd_key');
 
-        if ($url) {
-            $a_uri = parse_url($url);
-            $ssl   = ($a_uri['scheme'] == 'https' || $a_uri['scheme'] == 'ssl');
-            $port  = $a_uri['port'] ? $a_uri['port'] : ($ssl ? 443 : 80);
-            $host  = ($ssl ? 'ssl://' : '') . $a_uri['host'];
-            $path  = $a_uri['path'] . ($a_uri['query'] ? '?'.$a_uri['query'] : '') . $this->lang;
+        // build default host with language prefix
+        $default_host = self::SERVICE_HOST;
+        $lang = substr($this->lang, 0, 2);
+        if ($this->langhosts[$lang]) {
+            $default_host = $this->langhosts[$lang] . $default_host;
         }
-        else {
-            $host = self::SERVICE_HOST;
-            $port = self::SERVICE_PORT;
-            $path = '/checkDocument';
 
-            // prefix host for other languages than 'en'
-            $lang = substr($this->lang, 0, 2);
-            if ($this->langhosts[$lang])
-                $host = $this->langhosts[$lang] . $host;
-        }
+        $service = $this->resolve_service_url($default_host, self::SERVICE_PORT, '/checkDocument');
 
         $postdata = 'data=' . urlencode($text);
-
-        if (!empty($key))
+        if (!empty($key)) {
             $postdata .= '&key=' . urlencode($key);
-
-        $response = $headers = '';
-        $in_header = true;
-        if ($fp = fsockopen($host, $port, $errno, $errstr, 30)) {
-            $out = "POST $path HTTP/1.0\r\n";
-            $out .= "Host: " . str_replace('ssl://', '', $host) . "\r\n";
-            $out .= "Content-Length: " . strlen($postdata) . "\r\n";
-            $out .= "Content-Type: application/x-www-form-urlencoded\r\n";
-            $out .= "Connection: Close\r\n\r\n";
-            $out .= $postdata;
-            fwrite($fp, $out);
-
-            while (!feof($fp)) {
-                if ($in_header) {
-                    $line = fgets($fp, 512);
-                    $headers .= $line;
-                    if (trim($line) == '')
-                        $in_header = false;
-                }
-                else {
-                    $response .= fgets($fp, 1024);
-                }
-            }
-            fclose($fp);
         }
 
-        // parse HTTP response headers
-        if (preg_match('!^HTTP/1.\d (\d+)(.+)!', $headers, $m)) {
-            $http_status = $m[1];
-            if ($http_status != '200')
-                $this->error = 'HTTP ' . $m[1] . $m[2];
-        }
-
-        if (!$response) {
-            $this->error = "Empty result from spelling engine";
-        }
+        $response = $this->http_post($service['host'], $service['port'], $service['path'], $postdata, array(
+            'Content-Type' => 'application/x-www-form-urlencoded',
+        ));
 
         try {
             $result = new SimpleXMLElement($response);
@@ -176,29 +131,6 @@ class rcube_spellcheck_atd extends rcube_spellcheck_engine
         return array();
     }
 
-    /**
-     * Returns misspelled words
-     *
-     * @see rcube_spellcheck_engine::get_suggestions()
-     */
-    function get_words($text = null)
-    {
-        if ($text) {
-            $matches = $this->check($text);
-        }
-        else {
-            $matches = $this->matches;
-            $text    = $this->content;
-        }
-
-        $result = array();
-
-        foreach ($matches as $m) {
-            $result[] = mb_substr($text, $m[1], $m[2], RCUBE_CHARSET);
-        }
-
-        return $result;
-    }
 
 }
 
