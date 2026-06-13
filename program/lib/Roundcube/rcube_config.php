@@ -394,6 +394,11 @@ class rcube_config
           return $tz->getOffset(new DateTime('now')) / 3600;
         }
         catch (Exception $e) {
+          rcube::raise_error(array(
+            'code' => 500, 'type' => 'php',
+            'file' => __FILE__, 'line' => __LINE__,
+            'message' => "Invalid timezone configuration: " . $e->getMessage()
+          ), true, false);
         }
       }
 
@@ -515,7 +520,13 @@ class rcube_config
                 $tz = new DateTimeZone($props['timezone']);
                 return $tz->getName();
             }
-            catch (Exception $e) { /* gracefully ignore */ }
+            catch (Exception $e) {
+                rcube::raise_error(array(
+                    'code' => 500, 'type' => 'php',
+                    'file' => __FILE__, 'line' => __LINE__,
+                    'message' => "Invalid client timezone: " . $e->getMessage()
+                ), true, false);
+            }
         }
 
         // fallback to server's timezone

@@ -261,9 +261,19 @@ abstract class rcube_output
     {
         $input = rcube_charset::clean($input);
 
-        // sometimes even using rcube_charset::clean() the input contains invalid UTF-8 sequences
-        // that's why we have @ here
-        return @json_encode($input);
+        $result = json_encode($input);
+
+        if ($result === false) {
+            rcube::raise_error(array(
+                'code' => 500, 'type' => 'php',
+                'file' => __FILE__, 'line' => __LINE__,
+                'message' => "JSON encoding failed: " . json_last_error_msg()
+            ), true, false);
+
+            return json_encode(null);
+        }
+
+        return $result;
     }
 
 }

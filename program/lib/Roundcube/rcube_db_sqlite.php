@@ -53,6 +53,16 @@ class rcube_db_sqlite extends rcube_db
         if (!empty($dsn['database']) && !filesize($dsn['database'])) {
             $data = file_get_contents(RCUBE_INSTALL_PATH . 'SQL/sqlite.initial.sql');
 
+            if ($data === false) {
+                $this->db_error = true;
+                $this->db_error_msg = "Failed to read SQLite initial SQL from " . RCUBE_INSTALL_PATH . 'SQL/sqlite.initial.sql';
+
+                rcube::raise_error(array('code' => 500, 'type' => 'db',
+                    'line' => __LINE__, 'file' => __FILE__,
+                    'message' => $this->db_error_msg), true, false);
+                return;
+            }
+
             if (strlen($data)) {
                 $this->debug('INITIALIZE DATABASE');
 
