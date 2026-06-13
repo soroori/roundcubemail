@@ -20,7 +20,8 @@ class rcube_dbmail_password
     function password_save($currpass, $newpass)
     {
         $curdir   = RCUBE_PLUGINS_DIR . 'password/helpers';
-        $username = escapeshellcmd($_SESSION['username']);
+        $username = escapeshellarg($_SESSION['username']);
+        $newpass  = escapeshellarg($newpass);
         $args     = rcmail::get_instance()->config->get('password_dbmail_args', '');
 
         exec("$curdir/chgdbmailusers -c $username -w $newpass $args", $output, $returnvalue);

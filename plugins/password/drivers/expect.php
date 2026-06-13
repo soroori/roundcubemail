@@ -35,7 +35,7 @@ class rcube_expect_password
         $params   = $rcmail->config->get('password_expect_params');
         $username = $_SESSION['username'];
 
-        $cmd = $bin . ' -f ' . $script . ' -- ' . $params;
+        $cmd = escapeshellarg($bin) . ' -f ' . escapeshellarg($script) . ' -- ' . $params;
         $handle = popen($cmd, "w");
         fwrite($handle, "$username\n");
         fwrite($handle, "$currpass\n");

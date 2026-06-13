@@ -37,7 +37,7 @@
 */
 
 ini_set('error_reporting', E_ALL &~ (E_NOTICE | E_STRICT));
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
 define('INSTALL_PATH', realpath(dirname(__FILE__) . '/../').'/');
 define('RCUBE_INSTALL_PATH', INSTALL_PATH);

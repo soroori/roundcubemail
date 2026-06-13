@@ -17,12 +17,12 @@ class rcube_pw_usermod_password
 {
     public function save($currpass, $newpass)
     {
-        $username = $_SESSION['username'];
+        $username = escapeshellarg($_SESSION['username']);
         $cmd = rcmail::get_instance()->config->get('password_pw_usermod_cmd');
         $cmd .= " $username > /dev/null";
 
         $handle = popen($cmd, "w");
-        fwrite($handle, "$newpass\n");
+        fwrite($handle, $newpass . "\n");
 
         if (pclose($handle) == 0) {
             return PASSWORD_SUCCESS;
