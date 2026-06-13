@@ -95,7 +95,7 @@ class rcube_sql_password
             $tmp_dir = $rcmail->config->get('temp_dir');
             $tmpfile = tempnam($tmp_dir, 'roundcube-');
 
-            $pipe = popen("$dovecotpw -s '$method' > '$tmpfile'", "w");
+            $pipe = popen(escapeshellarg($dovecotpw) . " -s " . escapeshellarg($method) . " > " . escapeshellarg($tmpfile), "w");
             if (!$pipe) {
                 unlink($tmpfile);
                 return PASSWORD_CRYPT_ERROR;

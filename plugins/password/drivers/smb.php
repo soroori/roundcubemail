@@ -32,7 +32,7 @@ class rcube_smb_password
 
         $host     = rcube_utils::parse_host($host);
         $tmpfile  = tempnam(sys_get_temp_dir(),'smb');
-        $cmd      = $bin . ' -r ' . $host . ' -s -U "' . $username . '" > ' . $tmpfile . ' 2>&1';
+        $cmd      = escapeshellarg($bin) . ' -r ' . escapeshellarg($host) . ' -s -U ' . escapeshellarg($username) . ' > ' . escapeshellarg($tmpfile) . ' 2>&1';
         $handle   = @popen($cmd, 'w');
 
         fputs($handle, $currpass."\n");
